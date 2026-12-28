@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UniAssist — University AI Assistant</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind Theme Configuration: White, Black & Glowing Neon Green -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        surface: {
+                            DEFAULT: '#FFFFFF',
+                            sidebar: '#F6F7F8',
+                            subtle: '#F1F3F4',
+                            hover: '#E8ECEA',
+                        },
+                        ink: {
+                            DEFAULT: '#0A0A0A',
+                            muted: '#4B5563',
+                            subtle: '#6B7280',
+                        },
+                        neon: {
+                            DEFAULT: '#00E65A',
+                            bright: '#39FF14',
+                            mid: '#00C853',
+                            deep: '#059669',
+                            dark: '#047857',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Custom Styles -->
+    <style>
+        html, body {
+            background-color: #FFFFFF;
+            color: #0A0A0A;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        }
+
+        /* Subtle clean light scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(10, 10, 10, 0.14);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(10, 10, 10, 0.28);
+        }
+
+        /* Soft neon glow utilities */
+        .neon-btn-glow {
+            box-shadow: 0 0 18px rgba(0, 230, 90, 0.42), 0 2px 6px rgba(0, 0, 0, 0.12);
+        }
+        .neon-btn-glow:hover {
+            box-shadow: 0 0 24px rgba(57, 255, 20, 0.58), 0 4px 12px rgba(0, 0, 0, 0.14);
+        }
+
+        .prompt-card-shadow {
+            box-shadow: 0 10px 36px rgba(0, 0, 0, 0.045), 0 1px 3px rgba(0, 0, 0, 0.03);
+        }
+        .prompt-card-shadow:focus-within {
+            box-shadow: 0 14px 42px rgba(0, 200, 83, 0.09), 0 0 0 1.5px rgba(0, 200, 83, 0.55);
+        }
+
+        /* Thinking dots pulse animation */
+        @keyframes pulseDot {
+            0%, 80%, 100% {
+                transform: scale(0.75);
+                opacity: 0.35;
+            }
+            40% {
+                transform: scale(1.15);
+                opacity: 1;
+            }
+        }
+        .thinking-dot {
+            animation: pulseDot 1.25s infinite ease-in-out both;
+        }
+        .thinking-dot:nth-child(1) { animation-delay: -0.32s; }
+        .thinking-dot:nth-child(2) { animation-delay: -0.16s; }
+        .thinking-dot:nth-child(3) { animation-delay: 0s; }
+
+        /* Message entrance animation */
+        @keyframes msgSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-msg {
+            animation: msgSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden bg-white text-ink font-sans antialiased">
+
+    <!-- =========================================================================
+         [VISUAL ENGINE CANVAS]: HYPER-DENSE NEON GREEN DUST ORB (4,600 SPECKS)
+         - Replaces the purple orb from the reference image with billions/trillions
+           feel of microscopic glowing neon-green dust grains orbiting tightly.
+         - Idle Mode: Dense, glowing neon-green dust orb centered above headline.
+         - Thinking Mode: Morphs rapidly into dynamic formations with neon energy.
+         ========================================================================= -->
+    <canvas id="dust-swarm-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- =========================================================================
+         MAIN APPLICATION LAYOUT SHELL (Z-10)
+         ========================================================================= -->
+    <div class="relative z-10 flex h-full w-full overflow-hidden">
+
+        <!-- Mobile Backdrop Overlay -->
+        <div id="mobile-backdrop" onclick="toggleFaqSidebar(false)" class="fixed inset-0 bg-black/30 backdrop-blur-xs z-20 hidden lg:hidden transition-opacity"></div>
+
+        <!-- =====================================================================
+             LEFT SIDEBAR: MATCHING REFERENCE SHAPE, FONTS & PROPORTIONS (WHITE THEME)
+             - Brand Logo + Name + Sidebar Toggle Icon
+             - Prominent Rounded Pill "New Chat" Button (Black & Neon Green)
+             - FAQ Search Input + Clean Categorized FAQ Menu
+             ===================================================================== -->
+        <aside id="faq-sidebar" class="fixed lg:static inset-y-0 left-0 z-30 w-[264px] max-w-[84vw] bg-[#F6F7F8]/95 backdrop-blur-xl border-r border-black/[0.07] flex flex-col transition-all duration-300 ease-out -translate-x-full lg:translate-x-0 shrink-0">
+            
+            <!-- Sidebar Brand Header -->
+            <div class="h-16 px-5 flex items-center justify-between shrink-0">
+                <a href="javascript:void(0)" onclick="resetToFreshChat()" class="flex items-center gap-2.5 group">
+                    <!-- Circular Black Brand Icon with Glowing Neon Green Core -->
+                    <div class="w-8 h-8 rounded-full bg-black flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+                        <svg class="w-4 h-4 text-[#39FF14]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                        </svg>
+                    </div>
+                    <span class="text-[17px] font-semibold tracking-tight text-ink">UniAssist</span>
+                </a>
+
+                <!-- Sidebar Collapse / Close Button -->
+                <button onclick="toggleFaqSidebar(false)" class="p-1.5 rounded-lg text-ink-subtle hover:text-ink hover:bg-black/[0.06] transition cursor-pointer" title="Toggle FAQ Sidebar">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <rect x="3" y="4" width="18" height="16" rx="3" />
+                        <path stroke-linecap="round" d="M9 4v16" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Prominent "New Chat" Pill Button (Matches Reference Top Sidebar Pill) -->
+            <div class="px-4 pb-3">
+                <button 
+                    type="button"
+                    onclick="resetToFreshChat()" 
+                    class="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-black hover:bg-neutral-800 text-white text-[13px] font-medium transition cursor-pointer shadow-sm"
+                >
+                    <svg class="w-4 h-4 text-[#39FF14]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" />
+                        <path stroke-linecap="round" d="M12 8v8m-4-4h8" />
+                    </svg>
+                    <span>New Chat</span>
+                </button>
+            </div>
+
+            <!-- Sidebar FAQ Search Input -->
+            <div class="px-4 pb-3">
+                <div class="relative">
+                    <svg class="w-3.5 h-3.5 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+                    </svg>
+                    <input 
+                        id="faq-search-input" 
+                        type="text" 
+                        placeholder="Search FAQs..." 
+                        oninput="filterFaqList(this.value)"
+                        class="w-full bg-white border border-black/[0.09] focus:border-[#00C853] rounded-xl pl-8 pr-3 py-2 text-xs text-ink placeholder-ink-subtle focus:outline-none transition"
+                    />
+                </div>
+            </div>
+
+            <!-- Section Label -->
+            <div class="px-5 pt-1 pb-2 flex items-center justify-between">
+                <span class="text-[11px] font-medium text-ink-subtle tracking-wide">Frequently Asked</span>
+                <span class="text-[10px] text-[#059669] font-mono font-medium">FAQ</span>
+            </div>
+
+            <!-- Scrollable FAQ Categories & Questions -->
+            <nav id="faq-menu-container" class="flex-1 overflow-y-auto px-3 pb-5 space-y-1.5">
+                <!-- Populated dynamically via renderFaqMenu() -->
+            </nav>
+
+        </aside>
+
+        <!-- =====================================================================
+             RIGHT MAIN WORKSPACE
+             ===================================================================== -->
+        <main class="flex-1 flex flex-col h-full min-w-0 relative bg-transparent">
+
+            <!-- Top Header Bar (Matches Reference: Model Dropdown Pill Top-Left, Minimal Right) -->
+            <header class="h-16 px-4 sm:px-7 flex items-center justify-between shrink-0 z-10">
+                <div class="flex items-center gap-3">
+                    <!-- Mobile Menu Trigger -->
+                    <button onclick="toggleFaqSidebar(true)" class="lg:hidden p-2 rounded-full bg-black text-white hover:bg-neutral-800 transition cursor-pointer" aria-label="Open FAQ Menu">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+                        </svg>
+                    </button>
+
+                    <!-- Top-Left Model Indicator Pill (Matches Reference "ChatGPT v4.0 v") -->
+                    <div class="relative inline-flex items-center bg-[#F6F7F8] hover:bg-[#ECEFED] border border-black/[0.1] rounded-full px-4 py-1.5 transition">
+                        <select 
+                            id="top-model-select"
+                            onchange="syncModelSelection(this.value)"
+                            aria-label="Select AI Model"
+                            class="bg-transparent text-xs font-semibold text-ink focus:outline-none pr-4 appearance-none cursor-pointer"
+                        >
+                            <option value="uni-2.5-pro" class="bg-white text-ink" selected>UniModel 2.5</option>
+                            <option value="uni-2.5-flash" class="bg-white text-ink">UniFast 2.5</option>
+                            <option value="uni-scholar-deep" class="bg-white text-ink">Scholar Deep</option>
+                        </select>
+                        <svg class="w-3.5 h-3.5 text-ink-muted pointer-events-none absolute right-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Right Controls: Live Dust Status Pill + Reset Button (only when chatting) -->
+                <div class="flex items-center gap-2.5">
+                    <div id="swarm-status-pill" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-black/[0.09] text-[11px] font-medium text-ink-muted backdrop-blur-md transition-all">
+                        <span id="swarm-status-dot" class="w-2 h-2 rounded-full bg-[#00E65A] shadow-[0_0_8px_rgba(0,230,90,0.75)]"></span>
+                        <span id="swarm-status-label">Idle • Ready</span>
+                    </div>
+
+                    <button 
+                        id="reset-chat-btn"
+                        onclick="resetToFreshChat()" 
+                        class="hidden items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black hover:bg-neutral-800 text-xs font-medium text-white transition cursor-pointer"
+                        title="Start a fresh new chat"
+                    >
+                        <svg class="w-3.5 h-3.5 text-[#39FF14]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>New Chat</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- =================================================================
+                 CENTERED HERO STATE (EXACT REFERENCE STRUCTURE)
+                 1. Neon Green Glowing Dust Orb Anchor
+                 2. Bold Centered Headline
+                 3. Row of Pill Chips ABOVE the Chat Box
+                 4. Rounded Prompt Input Box with Inner Controls & Circular Send Button
+                 5. 3 Compact Quick-Start Cards BELOW the Chat Box
+                 ================================================================= -->
+            <div id="hero-landing-view" class="flex-1 flex flex-col items-center justify-center px-4 sm:px-8 pb-8 overflow-y-auto">
+                <div class="w-full max-w-[760px] flex flex-col items-center">
+                    
+                    <!-- Anchor for the Neon Green Glowing Dust Orb (Canvas draws directly here) -->
+                    <div id="hero-orb-anchor" class="w-28 h-28 sm:w-32 sm:h-32 mb-2 pointer-events-none shrink-0" aria-hidden="true"></div>
+
+                    <!-- Bold Centered Hero Title (Matches Reference Headline Typography) -->
+                    <h1 class="text-[26px] sm:text-[34px] font-semibold tracking-tight text-ink text-center mb-8 leading-tight">
+                        Ready to Ask Something New?
+                    </h1>
+
+                    <!-- Row of Pill Action Chips DIRECTLY ABOVE Chat Box (Matches Reference) -->
+                    <div class="w-full flex flex-wrap items-center justify-start gap-2.5 mb-3">
+                        <button onclick="sendMessage('What are the add/drop deadlines and credit limits for this semester?')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 hover:bg-black hover:text-white border border-black/[0.11] text-[12.5px] font-medium text-ink transition cursor-pointer group">
+                            <span>Add/Drop Deadlines</span>
+                            <svg class="w-3.5 h-3.5 text-[#00C853] group-hover:text-[#39FF14]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        </button>
+
+                        <button onclick="sendMessage('How do I check course prerequisites and request an override?')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 hover:bg-black hover:text-white border border-black/[0.11] text-[12.5px] font-medium text-ink transition cursor-pointer group">
+                            <span>Course Prerequisites</span>
+                            <svg class="w-3.5 h-3.5 text-[#00C853] group-hover:text-[#39FF14]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </button>
+
+                        <button onclick="sendMessage('When is the final exam timetable published and how do I report conflicts?')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/95 hover:bg-black hover:text-white border border-black/[0.11] text-[12.5px] font-medium text-ink transition cursor-pointer group">
+                            <span>Exam Timetable</span>
+                            <svg class="w-3.5 h-3.5 text-[#00C853] group-hover:text-[#39FF14]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </button>
+                    </div>
+
+                    <!-- Hero Chat Input Card (Matches Reference Rounded Box Shape) -->
+                    <div class="w-full bg-white/95 backdrop-blur-xl border border-black/[0.12] rounded-2xl prompt-card-shadow transition-all px-4 sm:px-5 pt-4 pb-3.5">
+                        
+                        <div class="flex items-start gap-2.5">
+                            <!-- Subtle 4-point Sparkle Icon matching "Ask Anything..." row -->
+                            <svg class="w-4 h-4 text-[#00C853] mt-1 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" />
+                            </svg>
+                            <textarea 
+                                id="hero-chat-input"
+                                rows="2"
+                                placeholder="Ask Anything..."
+                                onkeydown="handleTextareaKey(event, 'hero')"
+                                oninput="autoGrowTextarea(this)"
+                                class="w-full bg-transparent text-[14.5px] sm:text-[15px] text-ink placeholder-ink-subtle resize-none focus:outline-none max-h-36 leading-relaxed"
+                            ></textarea>
+                        </div>
+
+                        <!-- Minimal Bottom Toolbar inside Chat Card -->
+                        <div class="flex items-center justify-between pt-3 mt-1 border-t border-black/[0.06]">
+                            
+                            <!-- Left Minimal Controls: Model Select + Handbook RAG Toggle -->
+                            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                                
+                                <!-- Choose Model Pill -->
+                                <div class="relative inline-flex items-center hover:bg-surface-subtle rounded-full px-2.5 py-1 transition">
+                                    <svg class="w-3.5 h-3.5 text-ink-muted mr-1.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                    </svg>
+                                    <select 
+                                        id="hero-model-select"
+                                        onchange="syncModelSelection(this.value)"
+                                        aria-label="Choose AI Model"
+                                        class="bg-transparent text-xs font-medium text-ink focus:outline-none pr-4 appearance-none cursor-pointer"
+                                    >
+                                        <option value="uni-2.5-pro" class="bg-white text-ink" selected>UniModel 2.5</option>
+                                        <option value="uni-2.5-flash" class="bg-white text-ink">UniFast 2.5</option>
+                                        <option value="uni-scholar-deep" class="bg-white text-ink">Scholar Deep</option>
+                                    </select>
+                                    <svg class="w-3 h-3 text-ink-subtle pointer-events-none absolute right-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+
+                                <span class="h-3.5 w-px bg-black/[0.12] hidden sm:inline-block"></span>
+
+                                <!-- Handbook RAG Toggle -->
+                                <button 
+                                    type="button"
+                                    id="hero-docs-toggle"
+                                    onclick="toggleCampusDocsMode()"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-surface-subtle text-xs font-medium text-ink-muted hover:text-ink transition cursor-pointer"
+                                >
+                                    <svg class="w-3.5 h-3.5 text-[#00C853]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                                    </svg>
+                                    <span id="hero-docs-label">Handbook RAG: On</span>
+                                </button>
+
+                            </div>
+
+                            <!-- Circular Neon Green Send Button (Matches Reference Circle Arrow Button) -->
+                            <button 
+                                type="button"
+                                id="hero-send-btn"
+                                onclick="submitFromInput('hero')"
+                                aria-label="Send Message"
+                                class="w-9 h-9 rounded-full bg-[#00E65A] hover:bg-[#39FF14] text-black flex items-center justify-center neon-btn-glow transition transform active:scale-95 cursor-pointer shrink-0 disabled:opacity-50"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                                </svg>
+                            </button>
+
+                        </div>
+                    </div>
+
+                    <!-- =========================================================
+                         3 ROUNDED FEATURE / QUICK-START CARDS BELOW CHAT BOX
+                         (Exact 3-column card layout from the reference image)
+                         ========================================================= -->
+                    <div class="w-full grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+                        
+                        <button type="button" onclick="sendMessage('How do I apply for merit-based scholarships and financial aid?')" class="text-left p-4 rounded-2xl bg-[#F8F9FA] hover:bg-white border border-black/[0.08] hover:border-[#00C853]/60 transition cursor-pointer group">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="w-8 h-8 rounded-lg bg-white border border-black/[0.08] flex items-center justify-center text-ink group-hover:bg-black group-hover:text-[#39FF14] transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-black text-white text-[10.5px] font-medium">Financial Aid</span>
+                            </div>
+                            <div class="text-[13px] font-semibold text-ink mb-1">Scholarships & Aid</div>
+                            <div class="text-[11.5px] text-ink-subtle leading-snug">Explore merit awards, grants, and tuition installment options.</div>
+                        </button>
+
+                        <button type="button" onclick="sendMessage('How is GPA calculated and what is the grade appeal procedure?')" class="text-left p-4 rounded-2xl bg-[#F8F9FA] hover:bg-white border border-black/[0.08] hover:border-[#00C853]/60 transition cursor-pointer group">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="w-8 h-8 rounded-lg bg-white border border-black/[0.08] flex items-center justify-center text-ink group-hover:bg-black group-hover:text-[#39FF14] transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-black text-white text-[10.5px] font-medium">Academics</span>
+                            </div>
+                            <div class="text-[13px] font-semibold text-ink mb-1">GPA & Appeals</div>
+                            <div class="text-[11.5px] text-ink-subtle leading-snug">Review GPA weighting rules and official grade appeal steps.</div>
+                        </button>
+
+                        <button type="button" onclick="sendMessage('What are the thesis formatting and dissertation submission guidelines?')" class="text-left p-4 rounded-2xl bg-[#F8F9FA] hover:bg-white border border-black/[0.08] hover:border-[#00C853]/60 transition cursor-pointer group">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="w-8 h-8 rounded-lg bg-white border border-black/[0.08] flex items-center justify-center text-ink group-hover:bg-black group-hover:text-[#39FF14] transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-black text-white text-[10.5px] font-medium">Research</span>
+                            </div>
+                            <div class="text-[13px] font-semibold text-ink mb-1">Thesis & Library</div>
+                            <div class="text-[11.5px] text-ink-subtle leading-snug">Formatting rules, submission deadlines, and study resources.</div>
+                        </button>
+
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- =================================================================
+                 ACTIVE CONVERSATION VIEW (SHOWN ONCE FIRST MESSAGE IS SENT)
+                 ================================================================= -->
+            <div id="active-chat-view" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+                
+                <!-- Scrollable Message List -->
+                <div id="chat-messages-scroll" class="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 pb-6 scroll-smooth">
+                    <div id="chat-messages-list" class="max-w-[740px] mx-auto w-full space-y-5">
+                        <!-- User and AI bubbles appended here -->
+                    </div>
+                </div>
+
+                <!-- Docked Bottom Chat Input Card -->
+                <div class="px-4 sm:px-6 pb-5 pt-2 shrink-0">
+                    <div class="max-w-[740px] mx-auto w-full bg-white/95 backdrop-blur-xl border border-black/[0.12] rounded-2xl prompt-card-shadow transition-all px-4 pt-3 pb-2.5">
+                        
+                        <textarea 
+                            id="docked-chat-input"
+                            rows="1"
+                            placeholder="Ask Anything..."
+                            onkeydown="handleTextareaKey(event, 'docked')"
+                            oninput="autoGrowTextarea(this)"
+                            class="w-full bg-transparent text-[14.5px] sm:text-[15px] text-ink placeholder-ink-subtle resize-none focus:outline-none max-h-32 leading-relaxed"
+                        ></textarea>
+
+                        <!-- Bottom Toolbar inside Docked Chat Bar -->
+                        <div class="flex items-center justify-between pt-2.5 mt-1 border-t border-black/[0.06]">
+                            <div class="flex items-center gap-2 sm:gap-3">
+                                <!-- Choose Model Pill -->
+                                <div class="relative inline-flex items-center hover:bg-surface-subtle rounded-full px-2.5 py-1 transition">
+                                    <svg class="w-3.5 h-3.5 text-ink-muted mr-1.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                    </svg>
+                                    <select 
+                                        id="docked-model-select"
+                                        onchange="syncModelSelection(this.value)"
+                                        aria-label="Choose AI Model"
+                                        class="bg-transparent text-xs font-medium text-ink focus:outline-none pr-4 appearance-none cursor-pointer"
+                                    >
+                                        <option value="uni-2.5-pro" class="bg-white text-ink" selected>UniModel 2.5</option>
+                                        <option value="uni-2.5-flash" class="bg-white text-ink">UniFast 2.5</option>
+                                        <option value="uni-scholar-deep" class="bg-white text-ink">Scholar Deep</option>
+                                    </select>
+                                    <svg class="w-3 h-3 text-ink-subtle pointer-events-none absolute right-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+
+                                <span class="h-3.5 w-px bg-black/[0.12] hidden sm:inline-block"></span>
+
+                                <!-- Handbook RAG Toggle -->
+                                <button 
+                                    type="button"
+                                    onclick="toggleCampusDocsMode()"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-surface-subtle text-xs font-medium text-ink-muted hover:text-ink transition cursor-pointer"
+                                >
+                                    <svg class="w-3.5 h-3.5 text-[#00C853]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                                    </svg>
+                                    <span id="docked-docs-label">Handbook RAG: On</span>
+                                </button>
+                            </div>
+
+                            <!-- Circular Neon Green Send Button -->
+                            <button 
+                                type="button"
+                                id="docked-send-btn"
+                                onclick="submitFromInput('docked')"
+                                aria-label="Send Message"
+                                class="w-9 h-9 rounded-full bg-[#00E65A] hover:bg-[#39FF14] text-black flex items-center justify-center neon-btn-glow transition transform active:scale-95 cursor-pointer shrink-0 disabled:opacity-50"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                                </svg>
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- =========================================================================
+         JAVASCRIPT: 4,600-SPECK GLOWING NEON GREEN DUST ORB ENGINE & AI HOOKS
+         ========================================================================= -->
+    <script>
+        // =========================================================================
+        // [REALISTIC MICROSCOPIC NEON GREEN DUST ENGINE]: 4,600 SPECKS + MORPHING
+        // - Idle ('start_vortex'): Tightly packed, glowing neon-green dust orb
+        //   anchored at `#hero-orb-anchor` (exact position of the orb in reference)
+        //   with deep emerald core grains + bright electric neon green glints so it
+        //   radiates crisply against the white background.
+        // - Thinking: Randomly selects a distinct formation pattern and accelerates
+        //   swirl velocity & neon aura energy while the AI generates a response.
+        // =========================================================================
+        const RealisticDustEngine = (() => {
+            const canvas = document.getElementById("dust-swarm-canvas");
+            const ctx = canvas.getContext("2d");
+
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            let isThinking = false;
+
+            let flowSpeed = 1.0;
+            let targetFlowSpeed = 1.0;
+            let inwardPull = 1.0;
+            let targetInwardPull = 1.0;
+            let morphBlend = 0.0;
+            let targetMorphBlend = 0.0;
+            const morphBlendSpeed = 0.036;
+
+            let activeFormationKey = "start_vortex";
+            let lastRandomFormationKey = null;
+            let time = 0;
+
+            const THINKING_FORMATIONS = [
+                "double_helix",
+                "expanded_halo",
+                "hourglass_cone",
+                "galactic_arms",
+                "starburst_vortex"
+            ];
+
+            // Center anchor smoothly tracks either the hero orb anchor or workspace center
+            const center = {
+                x: width * 0.5,
+                y: height * 0.30,
+                maxSpawnRadius: 72,
+                activeRadius: 280
+            };
+
+            let targetCenterX = center.x;
+            let targetCenterY = center.y;
+            let targetRadius = center.maxSpawnRadius;
+
+            // Ultra-dense microscopic dust grains for a "billions & trillions" feel
+            const PARTICLE_COUNT = 4600;
+
+            const px = new Float32Array(PARTICLE_COUNT);
+            const py = new Float32Array(PARTICLE_COUNT);
+            const vx = new Float32Array(PARTICLE_COUNT);
+            const vy = new Float32Array(PARTICLE_COUNT);
+            const seed = new Float32Array(PARTICLE_COUNT);
+            const phase = new Float32Array(PARTICLE_COUNT);
+            const grainType = new Uint8Array(PARTICLE_COUNT);
+            const baseAlpha = new Float32Array(PARTICLE_COUNT);
+            const scaleArr = new Float32Array(PARTICLE_COUNT);
+            const orbitR = new Float32Array(PARTICLE_COUNT);
+            const orbitTilt = new Float32Array(PARTICLE_COUNT);
+
+            // Pre-bake 4 crisp neon-green dust grain sprites tuned for WHITE backgrounds
+            function createDustSprite(coreColor, midColor, outerColor, sizePx) {
+                const c = document.createElement("canvas");
+                c.width = sizePx;
+                c.height = sizePx;
+                const g = c.getContext("2d");
+                const half = sizePx * 0.5;
+                const grad = g.createRadialGradient(half, half, 0, half, half, half);
+                grad.addColorStop(0, coreColor);
+                grad.addColorStop(0.4, midColor);
+                grad.addColorStop(1, outerColor);
+                g.fillStyle = grad;
+                g.fillRect(0, 0, sizePx, sizePx);
+                return c;
+            }
+
+            const sprites = [
+                // 0: Deep rich emerald contrast speck (ensures billions-of-dust sharpness on white)
+                createDustSprite("rgba(4, 108, 60, 0.95)", "rgba(5, 150, 105, 0.35)", "rgba(5, 150, 105, 0)", 5),
+                // 1: Vibrant neon green core dust grain
+                createDustSprite("rgba(0, 210, 82, 0.95)", "rgba(0, 230, 90, 0.42)", "rgba(0, 230, 90, 0)", 6),
+                // 2: Electric glowing lime-green neon speck
+                createDustSprite("rgba(57, 255, 20, 1.0)", "rgba(0, 235, 85, 0.45)", "rgba(57, 255, 20, 0)", 7),
+                // 3: Ultra-fine crisp dark-green/black micro-ash for volumetric depth
+                createDustSprite("rgba(6, 78, 59, 0.85)", "rgba(4, 120, 87, 0.25)", "rgba(4, 120, 87, 0)", 4)
+            ];
+
+            // Pre-baked glowing neon-green radial orb aura (soft glow behind dust cloud)
+            const auraCanvas = document.createElement("canvas");
+            auraCanvas.width = 512;
+            auraCanvas.height = 512;
+            const aCtx = auraCanvas.getContext("2d");
+            const aGrad = aCtx.createRadialGradient(256, 256, 8, 256, 256, 256);
+            aGrad.addColorStop(0, "rgba(0, 255, 90, 0.34)");
+            aGrad.addColorStop(0.28, "rgba(0, 230, 90, 0.22)");
+            aGrad.addColorStop(0.55, "rgba(16, 185, 129, 0.08)");
+            aGrad.addColorStop(0.8, "rgba(57, 255, 20, 0.025)");
+            aGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+            aCtx.fillStyle = aGrad;
+            aCtx.fillRect(0, 0, 512, 512);
+
+            // Subtle inner glowing sphere core ring for the orb silhouette
+            const coreCanvas = document.createElement("canvas");
+            coreCanvas.width = 256;
+            coreCanvas.height = 256;
+            const cCtx = coreCanvas.getContext("2d");
+            const cGrad = cCtx.createRadialGradient(112, 108, 12, 128, 128, 124);
+            cGrad.addColorStop(0, "rgba(185, 255, 200, 0.50)");
+            cGrad.addColorStop(0.45, "rgba(0, 230, 90, 0.22)");
+            cGrad.addColorStop(0.82, "rgba(5, 150, 105, 0.28)");
+            cGrad.addColorStop(1, "rgba(0, 200, 83, 0)");
+            cCtx.fillStyle = cGrad;
+            cCtx.fillRect(0, 0, 256, 256);
+
+            function computeTargetCenter() {
+                const heroView = document.getElementById("hero-landing-view");
+                const orbAnchor = document.getElementById("hero-orb-anchor");
+                const isHeroVisible = heroView && !heroView.classList.contains("hidden");
+
+                if (isHeroVisible && orbAnchor) {
+                    const rect = orbAnchor.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        targetCenterX = rect.left + rect.width * 0.5;
+                        targetCenterY = rect.top + rect.height * 0.5;
+                        targetRadius = Math.max(54, rect.width * 0.56);
+                        return;
+                    }
+                }
+
+                // Active chat view: center softly behind conversation area
+                const sidebarOffset = width >= 1024 ? 132 : 0;
+                targetCenterX = width * 0.5 + sidebarOffset;
+                targetCenterY = height * 0.45;
+                targetRadius = isThinking ? Math.min(width - sidebarOffset * 2, height) * 0.34 : 110;
+            }
+
+            function spawnParticle(i, initialScatter = false) {
+                const angle = Math.random() * Math.PI * 2;
+                // Bias density sharply toward the orb surface & inner volumetric cloud
+                const u = Math.random();
+                const distRatio = u < 0.72
+                    ? Math.pow(u / 0.72, 0.45) * 0.96
+                    : 0.96 + Math.random() * 0.38;
+
+                orbitR[i] = distRatio;
+                orbitTilt[i] = 0.72 + Math.random() * 0.38;
+                const radius = distRatio * center.maxSpawnRadius;
+
+                px[i] = center.x + Math.cos(angle) * radius;
+                py[i] = center.y + Math.sin(angle) * radius * (initialScatter ? 1.0 : 0.96);
+                vx[i] = (Math.random() - 0.5) * 0.35;
+                vy[i] = (Math.random() - 0.5) * 0.35;
+                seed[i] = Math.random() * 100.0;
+                phase[i] = angle;
+
+                const rType = Math.random();
+                if (rType < 0.30) grainType[i] = 0;      // Deep emerald
+                else if (rType < 0.64) grainType[i] = 1; // Neon green
+                else if (rType < 0.86) grainType[i] = 2; // Electric bright lime-green
+                else grainType[i] = 3;                   // Fine dark contrast grain
+
+                baseAlpha[i] = 0.35 + Math.random() * 0.62;
+                scaleArr[i] = 0.38 + Math.random() * 0.78;
+            }
+
+            function initParticles() {
+                computeTargetCenter();
+                center.x = targetCenterX;
+                center.y = targetCenterY;
+                center.maxSpawnRadius = targetRadius;
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    spawnParticle(i, true);
+                }
+            }
+
+            function pickRandomThinkingFormation() {
+                const pool = THINKING_FORMATIONS.filter(f => f !== lastRandomFormationKey);
+                const chosen = pool[Math.floor(Math.random() * pool.length)];
+                lastRandomFormationKey = chosen;
+                return chosen;
+            }
+
+            function computeFormationTarget(i, formationKey, cx, cy, maxR, t) {
+                const normIdx = i / PARTICLE_COUNT;
+                const s = seed[i];
+                const p = phase[i];
+
+                switch (formationKey) {
+                    case "double_helix": {
+                        const strand = (i % 2 === 0) ? 1 : -1;
+                        const span = (normIdx - 0.5) * 2.0;
+                        const axisLen = maxR * 1.15;
+                        const waveAmp = maxR * 0.42;
+                        const freq = 5.5;
+                        const angle = span * freq + t * 2.6 * strand;
+                        return {
+                            x: cx + span * axisLen,
+                            y: cy + Math.sin(angle) * waveAmp * strand + Math.cos(s + t) * 7
+                        };
+                    }
+
+                    case "expanded_halo": {
+                        const isOuterRing = (i % 4) !== 0;
+                        const ringRadius = isOuterRing
+                            ? maxR * (0.78 + ((s % 17) / 17) * 0.16)
+                            : maxR * (0.30 + ((s % 11) / 11) * 0.08);
+                        const theta = p + t * (isOuterRing ? 2.0 : -2.8);
+                        const wobble = Math.sin(theta * 3 + t * 3.0) * 10;
+                        return {
+                            x: cx + Math.cos(theta) * (ringRadius + wobble),
+                            y: cy + Math.sin(theta) * (ringRadius + wobble) * 0.88
+                        };
+                    }
+
+                    case "hourglass_cone": {
+                        const side = (i % 2 === 0) ? 1 : -1;
+                        const depth = Math.pow((s % 97) / 97, 0.72);
+                        const yOff = side * depth * maxR * 0.82;
+                        const coneSpread = (0.08 + depth * 0.62) * maxR;
+                        const theta = p * 2.0 + t * 3.2 * side;
+                        return { x: cx + Math.cos(theta) * coneSpread, y: cy + yOff };
+                    }
+
+                    case "galactic_arms": {
+                        const armCount = 4;
+                        const armIndex = i % armCount;
+                        const armBaseAngle = (armIndex / armCount) * Math.PI * 2;
+                        const r = Math.pow(normIdx, 0.62) * maxR * 0.96;
+                        const twist = (r / maxR) * 4.4 - t * 2.4;
+                        const spread = ((s % 23) / 23 - 0.5) * 0.42;
+                        const theta = armBaseAngle + twist + spread;
+                        return {
+                            x: cx + Math.cos(theta) * r,
+                            y: cy + Math.sin(theta) * r * 0.9
+                        };
+                    }
+
+                    case "starburst_vortex":
+                    default: {
+                        // Same volumetric orb shape as the idle/start state, expanded bigger with much higher rotation
+                        const speedMul = 0.72 + (s % 13) / 18;
+                        const bigOrbR = maxR * 0.92;
+                        const theta = phase[i] + t * (2.6 + (1.0 - orbitR[i]) * 3.8) * speedMul;
+                        const wobble = Math.sin(t * 3.6 + s) * (bigOrbR * 0.085);
+                        const r = orbitR[i] * bigOrbR + wobble;
+                        return {
+                            x: cx + Math.cos(theta) * r,
+                            y: cy + Math.sin(theta) * r * orbitTilt[i]
+                        };
+                    }
+                }
+            }
+
+            function handleResize() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = width * dpr;
+                canvas.height = height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                computeTargetCenter();
+            }
+
+            function setThinking(thinking) {
+                const nextThinking = Boolean(thinking);
+                if (nextThinking === isThinking) return;
+
+                isThinking = nextThinking;
+
+                if (isThinking) {
+                    activeFormationKey = pickRandomThinkingFormation();
+                    targetMorphBlend = 1.0;
+                    targetFlowSpeed = 4.6;
+                    targetInwardPull = 3.2;
+                } else {
+                    targetMorphBlend = 0.0;
+                    targetFlowSpeed = 1.0;
+                    targetInwardPull = 1.0;
+                }
+
+                computeTargetCenter();
+
+                const statusDot = document.getElementById("swarm-status-dot");
+                const statusLabel = document.getElementById("swarm-status-label");
+                const statusPill = document.getElementById("swarm-status-pill");
+
+                if (statusDot && statusLabel && statusPill) {
+                    if (isThinking) {
+                        const readableShape = activeFormationKey.replace(/_/g, " ");
+                        statusDot.className = "w-2 h-2 rounded-full bg-[#39FF14] animate-ping";
+                        statusLabel.textContent = `Thinking • ${readableShape}`;
+                        statusPill.classList.add("border-[#00C853]", "text-ink");
+                    } else {
+                        statusDot.className = "w-2 h-2 rounded-full bg-[#00E65A] shadow-[0_0_8px_rgba(0,230,90,0.75)]";
+                        statusLabel.textContent = "Idle • Ready";
+                        statusPill.classList.remove("border-[#00C853]", "text-ink");
+                    }
+                }
+            }
+
+            function update() {
+                computeTargetCenter();
+
+                center.x += (targetCenterX - center.x) * 0.08;
+                center.y += (targetCenterY - center.y) * 0.08;
+                center.maxSpawnRadius += (targetRadius - center.maxSpawnRadius) * 0.08;
+
+                flowSpeed += (targetFlowSpeed - flowSpeed) * 0.048;
+                inwardPull += (targetInwardPull - inwardPull) * 0.048;
+                morphBlend += (targetMorphBlend - morphBlend) * morphBlendSpeed;
+
+                if (Math.abs(morphBlend - targetMorphBlend) < 0.001) {
+                    morphBlend = targetMorphBlend;
+                    if (!isThinking && morphBlend === 0) {
+                        activeFormationKey = "start_vortex";
+                    }
+                }
+
+                time += 0.011 * flowSpeed;
+
+                const cx = center.x;
+                const cy = center.y;
+                const orbR = center.maxSpawnRadius;
+                const isHero = !document.getElementById("hero-landing-view").classList.contains("hidden");
+
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    const s = seed[i];
+                    const speedMul = 0.72 + (s % 13) / 18;
+
+                    if (morphBlend < 0.999) {
+                        // 1. Volumetric glowing neon-green dust orb (dense spherical shell + swirling interior)
+                        const theta = phase[i] + time * (0.9 + (1.0 - orbitR[i]) * 1.4) * speedMul;
+                        const wobble = Math.sin(time * 2.2 + s) * (orbR * 0.075);
+                        const r = orbitR[i] * orbR + wobble;
+                        const orbTargetX = cx + Math.cos(theta) * r;
+                        const orbTargetY = cy + Math.sin(theta) * r * orbitTilt[i];
+
+                        if (morphBlend <= 0.001) {
+                            px[i] += (orbTargetX - px[i]) * 0.14 + Math.sin(time * 3 + s) * 0.25;
+                            py[i] += (orbTargetY - py[i]) * 0.14 + Math.cos(time * 2.7 + s) * 0.25;
+                        } else {
+                            const formPt = computeFormationTarget(i, activeFormationKey, cx, cy, isHero ? orbR * 2.2 : orbR, time);
+                            const tx = orbTargetX * (1 - morphBlend) + formPt.x * morphBlend;
+                            const ty = orbTargetY * (1 - morphBlend) + formPt.y * morphBlend;
+                            px[i] += (tx - px[i]) * 0.12;
+                            py[i] += (ty - py[i]) * 0.12;
+                        }
+                    } else {
+                        const formPt = computeFormationTarget(i, activeFormationKey, cx, cy, isHero ? orbR * 2.2 : orbR, time);
+                        px[i] += (formPt.x - px[i]) * 0.14;
+                        py[i] += (formPt.y - py[i]) * 0.14;
+                    }
+                }
+            }
+
+            function render() {
+                ctx.clearRect(0, 0, width, height);
+
+                const heroView = document.getElementById("hero-landing-view");
+                const isHeroVisible = heroView && !heroView.classList.contains("hidden");
+                const cx = center.x;
+                const cy = center.y;
+                const orbR = center.maxSpawnRadius;
+
+                // Fade softly in active chat mode so text remains ultra-readable
+                const modeOpacity = isHeroVisible ? 1.0 : (isThinking ? 0.38 : 0.14);
+
+                // 1. Soft neon-green outer aura glowing onto the white background
+                const auraSize = orbR * (isThinking ? 3.5 : 3.2);
+                ctx.globalAlpha = modeOpacity * (0.9 + 0.15 * morphBlend);
+                ctx.drawImage(auraCanvas, cx - auraSize * 0.5, cy - auraSize * 0.5, auraSize, auraSize);
+
+                // 2. Crisp glowing orb core sphere (visible in hero orb idle state)
+                if (morphBlend < 0.85) {
+                    const coreSize = orbR * 2.05;
+                    ctx.globalAlpha = modeOpacity * (1.0 - morphBlend * 0.85);
+                    ctx.drawImage(coreCanvas, cx - coreSize * 0.5, cy - coreSize * 0.5, coreSize, coreSize);
+                }
+
+                // 3. Render 4,600 microscopic neon-green dust grains (source-over keeps them vivid on white!)
+                ctx.save();
+                ctx.globalCompositeOperation = "source-over";
+
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    const sprite = sprites[grainType[i]];
+                    const drawW = sprite.width * scaleArr[i];
+                    ctx.globalAlpha = Math.min(0.95, baseAlpha[i] * modeOpacity);
+                    ctx.drawImage(sprite, px[i] - drawW * 0.5, py[i] - drawW * 0.5, drawW, drawW);
+                }
+
+                ctx.restore();
+            }
+
+            function animate() {
+                update();
+                render();
+                requestAnimationFrame(animate);
+            }
+
+            window.addEventListener("resize", handleResize);
+            handleResize();
+            initParticles();
+            animate();
+
+            return { setThinking, syncAnchor: computeTargetCenter };
+        })();
+
+
+        // =========================================================================
+        // [AI CONNECTION POINT #1: UNIVERSITY AI MODELS & KNOWLEDGE FILES CONFIG]
+        // PRESERVED EXACTLY — DO NOT MODIFY PORT, ENDPOINT, OR MODEL IDs
+        // =========================================================================
+        const UNIVERSITY_AI_CONFIG = {
+            enableLiveApi: true, // Set to `true` when connecting a live backend endpoint
+            endpointUrl: "http://127.0.0.1:8001/api/university-ai/chat", // [AI ENDPOINT HOOK]
+            models: {
+                "uni-2.5-pro": {
+                    label: "UniModel 2.5",
+                    providerModelId: "university-2.5-pro",
+                    temperature: 0.35,
+                    attachedKnowledgeFiles: [
+                        "university_catalog_2026.pdf",
+                        "academic_regulations_handbook.pdf",
+                        "registration_and_degree_audit_guide.md"
+                    ]
+                },
+                "uni-2.5-flash": {
+                    label: "UniFast 2.5",
+                    providerModelId: "university-2.5-flash",
+                    temperature: 0.25,
+                    attachedKnowledgeFiles: [
+                        "campus_quick_faq.json",
+                        "semester_calendar_2026.csv"
+                    ]
+                },
+                "uni-scholar-deep": {
+                    label: "Scholar Deep",
+                    providerModelId: "university-scholar-deep",
+                    temperature: 0.45,
+                    attachedKnowledgeFiles: [
+                        "graduate_thesis_guidelines.pdf",
+                        "research_ethics_and_citations.pdf",
+                        "library_databases_directory.json"
+                    ]
+                }
+            }
+        };
+
+
+        // =========================================================================
+        // [AI CONNECTION POINT #2: FREQUENTLY ASKED QUESTIONS (LEFT SIDEBAR)]
+        // =========================================================================
+        const SIDEBAR_FAQ_ITEMS = [
+            {
+                id: "registration",
+                title: "Registration & Courses",
+                iconPath: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z",
+                questions: [
+                    "What are the add/drop deadlines and credit limits for this semester?",
+                    "How do I check course prerequisites and request an override?",
+                    "What are the transfer credit evaluation requirements?"
+                ]
+            },
+            {
+                id: "financial-aid",
+                title: "Tuition & Scholarships",
+                iconPath: "M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
+                questions: [
+                    "How do I apply for merit-based scholarships and financial aid?",
+                    "Can I set up a monthly tuition installment plan?"
+                ]
+            },
+            {
+                id: "academics-exams",
+                title: "Exams, GPA & Transcripts",
+                iconPath: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z",
+                questions: [
+                    "How is GPA calculated and what is the grade appeal procedure?",
+                    "When is the final exam timetable published and how do I report conflicts?",
+                    "How do I request an official sealed academic transcript?"
+                ]
+            },
+            {
+                id: "library-research",
+                title: "Library & Thesis Help",
+                iconPath: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253",
+                questions: [
+                    "What are the main library operating hours and study room booking rules?",
+                    "What are the thesis formatting and dissertation submission guidelines?"
+                ]
+            }
+        ];
+
+
+        // =========================================================================
+        // UI STATE & SIDEBAR FAQ RENDERER
+        // =========================================================================
+        let isBusyThinking = false;
+        let activeModelKey = "uni-2.5-pro";
+        let isHandbookRagEnabled = true;
+        let openFaqCategoryId = "registration";
+
+        function renderFaqMenu(searchFilter = "") {
+            const container = document.getElementById("faq-menu-container");
+            const query = searchFilter.trim().toLowerCase();
+            container.innerHTML = "";
+
+            let matchCount = 0;
+
+            SIDEBAR_FAQ_ITEMS.forEach((cat) => {
+                const filteredQs = cat.questions.filter(q =>
+                    q.toLowerCase().includes(query) || cat.title.toLowerCase().includes(query)
+                );
+
+                if (filteredQs.length === 0) return;
+                matchCount += filteredQs.length;
+
+                const isExpanded = query.length > 0 || openFaqCategoryId === cat.id;
+
+                const groupEl = document.createElement("div");
+                groupEl.className = "space-y-1";
+
+                const headerBtn = document.createElement("button");
+                headerBtn.type = "button";
+                headerBtn.className = "w-full flex items-center justify-between px-3 py-2 rounded-xl text-[12.5px] font-medium text-ink-muted hover:text-ink hover:bg-black/[0.05] transition cursor-pointer";
+                headerBtn.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <svg class="w-4 h-4 ${isExpanded ? "text-[#00C853]" : "text-ink-subtle"} shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="${cat.iconPath}" />
+                        </svg>
+                        <span class="truncate">${escapeHtml(cat.title)}</span>
+                    </div>
+                    <svg class="w-3.5 h-3.5 text-ink-subtle transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                `;
+                headerBtn.onclick = () => {
+                    openFaqCategoryId = (openFaqCategoryId === cat.id && !query) ? null : cat.id;
+                    renderFaqMenu(document.getElementById("faq-search-input").value);
+                };
+                groupEl.appendChild(headerBtn);
+
+                if (isExpanded) {
+                    const listWrap = document.createElement("div");
+                    listWrap.className = "pl-4 pr-1 space-y-1 pt-0.5";
+
+                    filteredQs.forEach((question) => {
+                        const qBtn = document.createElement("button");
+                        qBtn.type = "button";
+                        qBtn.className = "w-full text-left px-2.5 py-2 rounded-lg text-[11.5px] text-ink-muted hover:text-ink hover:bg-white hover:shadow-2xs transition leading-snug block cursor-pointer";
+                        qBtn.textContent = question;
+                        qBtn.onclick = () => {
+                            toggleFaqSidebar(false);
+                            sendMessage(question);
+                        };
+                        listWrap.appendChild(qBtn);
+                    });
+
+                    groupEl.appendChild(listWrap);
+                }
+
+                container.appendChild(groupEl);
+            });
+
+            if (matchCount === 0) {
+                container.innerHTML = `
+                    <div class="px-3 py-6 text-center text-xs text-ink-subtle">
+                        No FAQ topics match "${escapeHtml(searchFilter)}".
+                    </div>
+                `;
+            }
+        }
+
+        function filterFaqList(val) {
+            renderFaqMenu(val);
+        }
+
+        function toggleFaqSidebar(show) {
+            const sidebar = document.getElementById("faq-sidebar");
+            const backdrop = document.getElementById("mobile-backdrop");
+            if (show) {
+                sidebar.classList.remove("-translate-x-full");
+                backdrop.classList.remove("hidden");
+            } else {
+                sidebar.classList.add("-translate-x-full");
+                backdrop.classList.add("hidden");
+            }
+        }
+
+        function syncModelSelection(modelKey) {
+            activeModelKey = modelKey;
+            ["top-model-select", "hero-model-select", "docked-model-select"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = modelKey;
+            });
+            const cfg = UNIVERSITY_AI_CONFIG.models[modelKey];
+            if (cfg) {
+                console.info(`[UniAssist Model Selected]: ${cfg.label} -> Linked Files:`, cfg.attachedKnowledgeFiles);
+            }
+        }
+
+        function toggleCampusDocsMode() {
+            isHandbookRagEnabled = !isHandbookRagEnabled;
+            const labelText = isHandbookRagEnabled ? "Handbook RAG: On" : "Handbook RAG: Off";
+            const heroLbl = document.getElementById("hero-docs-label");
+            const dockedLbl = document.getElementById("docked-docs-label");
+            if (heroLbl) heroLbl.textContent = labelText;
+            if (dockedLbl) dockedLbl.textContent = labelText;
+        }
+
+        function resetToFreshChat() {
+            if (isBusyThinking) return;
+            document.getElementById("chat-messages-list").innerHTML = "";
+            document.getElementById("active-chat-view").classList.add("hidden");
+            document.getElementById("hero-landing-view").classList.remove("hidden");
+            document.getElementById("reset-chat-btn").classList.add("hidden");
+            document.getElementById("reset-chat-btn").classList.remove("inline-flex");
+            RealisticDustEngine.setThinking(false);
+            RealisticDustEngine.syncAnchor();
+            document.getElementById("hero-chat-input").focus();
+        }
+
+
+        // =========================================================================
+        // CHAT INPUT & MESSAGE DISPATCH
+        // =========================================================================
+        function autoGrowTextarea(el) {
+            el.style.height = "auto";
+            el.style.height = Math.min(el.scrollHeight, 140) + "px";
+        }
+
+        function handleTextareaKey(event, source) {
+            if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                submitFromInput(source);
+            }
+        }
+
+        function submitFromInput(source) {
+            const inputId = source === "hero" ? "hero-chat-input" : "docked-chat-input";
+            const inputEl = document.getElementById(inputId);
+            const text = inputEl.value.trim();
+            if (!text || isBusyThinking) return;
+
+            inputEl.value = "";
+            inputEl.style.height = "auto";
+            sendMessage(text);
+        }
+
+        async function sendMessage(promptText) {
+            if (!promptText || isBusyThinking) return;
+
+            isBusyThinking = true;
+            setSendButtonsDisabled(true);
+
+            const heroView = document.getElementById("hero-landing-view");
+            const activeView = document.getElementById("active-chat-view");
+            const resetBtn = document.getElementById("reset-chat-btn");
+
+            if (!heroView.classList.contains("hidden")) {
+                heroView.classList.add("hidden");
+                activeView.classList.remove("hidden");
+                resetBtn.classList.remove("hidden");
+                resetBtn.classList.add("inline-flex");
+                RealisticDustEngine.syncAnchor();
+            }
+
+            appendChatBubble("user", promptText);
+            RealisticDustEngine.setThinking(true);
+
+            const modelMeta = UNIVERSITY_AI_CONFIG.models[activeModelKey];
+            const thinkingId = appendThinkingIndicator(modelMeta.label);
+
+            try {
+                const responseText = await fetchUniversityAssistantReply(promptText, activeModelKey);
+
+                removeElement(thinkingId);
+                appendChatBubble("ai", responseText, modelMeta.label);
+            } catch (err) {
+                removeElement(thinkingId);
+                appendChatBubble(
+                    "ai",
+                    "Unable to reach the University Knowledge Server right now. Please try again shortly.",
+                    modelMeta.label
+                );
+                console.error("[UniAssist Error]:", err);
+            } finally {
+                RealisticDustEngine.setThinking(false);
+                isBusyThinking = false;
+                setSendButtonsDisabled(false);
+                document.getElementById("docked-chat-input").focus();
+            }
+        }
+
+        function setSendButtonsDisabled(disabled) {
+            const hBtn = document.getElementById("hero-send-btn");
+            const dBtn = document.getElementById("docked-send-btn");
+            if (hBtn) hBtn.disabled = disabled;
+            if (dBtn) dBtn.disabled = disabled;
+        }
+
+
+        // =========================================================================
+        // [AI CONNECTION POINT #3: LIVE API CALL & UNIVERSITY RAG HANDLER]
+        // PRESERVED EXACTLY — DO NOT MODIFY
+        // =========================================================================
+        async function fetchUniversityAssistantReply(userQuery, modelKey) {
+            const modelInfo = UNIVERSITY_AI_CONFIG.models[modelKey];
+
+            if (UNIVERSITY_AI_CONFIG.enableLiveApi) {
+                const res = await fetch(UNIVERSITY_AI_CONFIG.endpointUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                        // "Authorization": "Bearer YOUR_UNIVERSITY_API_KEY"
+                    },
+                    body: JSON.stringify({
+                        message: userQuery,
+                        model: modelInfo.providerModelId,
+                        temperature: modelInfo.temperature,
+                        use_handbook_rag: isHandbookRagEnabled,
+                        knowledge_files: modelInfo.attachedKnowledgeFiles
+                    })
+                });
+
+                if (!res.ok) throw new Error(`API status ${res.status}`);
+                const payload = await res.json();
+                return payload.answer;
+            }
+
+            await new Promise(resolve => setTimeout(resolve, 1900));
+
+            const q = userQuery.toLowerCase();
+
+            if (q.includes("add/drop") || q.includes("credit limit")) {
+                return `**Add/Drop Deadlines & Semester Credit Limits** *(${modelInfo.label})*\n\n• **Standard Credit Load:** Undergraduate students enroll in **12–18 credits** per semester.\n• **Add/Drop Window:** Courses may be added or dropped via the Student Portal during the **first 10 instructional days** with zero transcript record.\n• **Credit Overload (>18 credits):** Requires a cumulative GPA of **3.25+** and digital advisor sign-off.`;
+            }
+
+            if (q.includes("prerequisite") || q.includes("override")) {
+                return `**Course Prerequisites & Override Requests** *(${modelInfo.label})*\n\n• **Automated Check:** The registration system verifies completed or in-progress prerequisite courses automatically.\n• **Permission Override:** Submit an *Academic Prerequisite Waiver* in the Student Portal with unofficial transfer syllabi or instructor approval attached.`;
+            }
+
+            if (q.includes("scholarship") || q.includes("financial aid") || q.includes("tuition")) {
+                return `**Scholarships, Financial Aid & Tuition Plans** *(${modelInfo.label})*\n\n1. **Merit Awards:** Automatically reviewed for students maintaining a **3.50+ cumulative GPA**.\n2. **Need-Based Aid:** File your Financial Aid Profile at least **4 weeks before** semester billing.\n3. **Installment Option:** Split tuition into **3 monthly interest-free payments** via the Bursar Portal.`;
+            }
+
+            if (q.includes("library") || q.includes("study room") || q.includes("ieee") || q.includes("jstor")) {
+                return `**University Library & Digital Research Access** *(${modelInfo.label})*\n\n• **Hours:** Mon–Fri **7:30 AM – 11:00 PM**; Sat–Sun **9:00 AM – 9:00 PM** (24/7 during Finals Week).\n• **Study Rooms:** Bookable online up to **3 hours daily** with your student ID.\n• **Off-Campus Databases:** Log in via the Library SSO Proxy for full access to **IEEE Xplore, JSTOR, SpringerLink, and ScienceDirect**.`;
+            }
+
+            if (q.includes("gpa") || q.includes("grade") || q.includes("exam") || q.includes("transcript")) {
+                return `**Examinations, GPA & Official Transcripts** *(${modelInfo.label})*\n\n• **GPA Scale:** Weighted **4.00 scale** across all credit-bearing courses.\n• **Exam Conflicts:** Submit an *Exam Conflict Form* to the Registrar at least **14 days prior** to finals.\n• **Official Transcripts:** Sealed digital or physical transcripts can be ordered 24/7 through the Registrar Portal.`;
+            }
+
+            if (q.includes("thesis") || q.includes("dissertation")) {
+                return `**Thesis & Dissertation Formatting Guidelines** *(${modelInfo.label})*\n\n• **Margins & Typography:** 1-inch margins all around, 11pt or 12pt serif/sans-serif font, double-spaced body text.\n• **Submission Deadline:** Upload your committee-approved PDF to the **Graduate Repository** at least **3 weeks prior** to degree conferral.`;
+            }
+
+            return `**UniAssist Academic Response** *(${modelInfo.label})*\n\nRegarding *"${userQuery}"*:\n\nAccording to the **2026 University Academic Catalog**, you can submit digital petitions, view personalized degree audits, and book advising sessions directly inside the **Student Information Portal** (or visit **Registrar Hall, Suite 204**, Mon–Fri 8:30 AM – 5:00 PM).\n\n*Developer Note: Set \`enableLiveApi: true\` in \`UNIVERSITY_AI_CONFIG\` to connect your live university RAG pipeline.*`;
+        }
+
+
+        // =========================================================================
+        // MESSAGE BUBBLE DOM HELPERS (WHITE / BLACK / NEON GREEN)
+        // =========================================================================
+        function appendChatBubble(role, text, modelName = "") {
+            const list = document.getElementById("chat-messages-list");
+            const row = document.createElement("div");
+            row.className = `animate-msg flex w-full ${role === "user" ? "justify-end" : "justify-start"}`;
+
+            if (role === "user") {
+                row.innerHTML = `
+                    <div class="max-w-[82%] sm:max-w-[72%] rounded-2xl rounded-br-sm px-4 py-3 bg-black text-white text-sm sm:text-[15px] leading-relaxed shadow-sm">
+                        ${escapeHtml(text).replace(/\n/g, "<br>")}
+                    </div>
+                `;
+            } else {
+                row.innerHTML = `
+                    <div class="flex items-start gap-3 max-w-[92%] sm:max-w-[85%]">
+                        <div class="w-8 h-8 rounded-full bg-black flex items-center justify-center text-[#39FF14] shrink-0 mt-0.5 shadow-sm">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                            </svg>
+                        </div>
+                        <div class="flex-1 rounded-2xl rounded-tl-sm px-4 py-3.5 bg-[#F8F9FA] border border-black/[0.08] shadow-xs">
+                            <div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-black/[0.06]">
+                                <span class="text-xs font-semibold text-ink">UniAssist AI</span>
+                                <span class="text-[10px] font-mono text-[#047857] bg-[#E8FAF0] px-2 py-0.5 rounded-full border border-[#00C853]/30">${escapeHtml(modelName)}</span>
+                            </div>
+                            <div class="text-sm sm:text-[14.5px] text-ink leading-relaxed space-y-2">
+                                ${renderMarkdownLite(text)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            list.appendChild(row);
+            const scrollContainer = document.getElementById("chat-messages-scroll");
+            scrollContainer.scrollTop = scrollContainer.scrollHeight;
+        }
+
+        function appendThinkingIndicator(modelName) {
+            const list = document.getElementById("chat-messages-list");
+            const id = "thinking-bubble-" + Date.now();
+            const row = document.createElement("div");
+            row.id = id;
+            row.className = "animate-msg flex items-start gap-3 max-w-[85%]";
+
+            row.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-black flex items-center justify-center text-[#39FF14] shrink-0 mt-0.5">
+                    <svg class="w-3.5 h-3.5 animate-spin" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364-6.364l-2.121 2.121M8.757 15.243l-2.121 2.121m12.728 0l-2.121-2.121M8.757 8.757L6.636 6.636" />
+                    </svg>
+                </div>
+                <div class="rounded-2xl rounded-tl-sm px-4 py-3 bg-[#F8F9FA] border border-[#00C853]/40 flex items-center gap-3">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#00E65A] thinking-dot"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#00E65A] thinking-dot"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#00E65A] thinking-dot"></span>
+                    </div>
+                    <span class="text-xs font-medium text-ink-muted">Thinking with ${escapeHtml(modelName)}...</span>
+                </div>
+            `;
+
+            list.appendChild(row);
+            const scrollContainer = document.getElementById("chat-messages-scroll");
+            scrollContainer.scrollTop = scrollContainer.scrollHeight;
+            return id;
+        }
+
+        function removeElement(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function renderMarkdownLite(raw) {
+            let out = escapeHtml(raw);
+            out = out.replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-black">$1</strong>');
+            out = out.replace(/\*(.+?)\*/g, '<em class="italic text-ink-muted">$1</em>');
+            out = out.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[#E8FAF0] text-[#047857] font-mono text-xs border border-[#00C853]/25">$1</code>');
+            out = out.replace(/\n/g, "<br>");
+            return out;
+        }
+
+        // Initialize FAQ Menu on Load
+        window.addEventListener("DOMContentLoaded", () => {
+            renderFaqMenu();
+            RealisticDustEngine.syncAnchor();
+            document.getElementById("hero-chat-input").focus();
+        });
+    </script>
+</body>
+</html>
